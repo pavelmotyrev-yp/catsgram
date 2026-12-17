@@ -6,8 +6,10 @@ import ru.yandex.practicum.catsgram.exception.ConditionsNotMetException;
 import ru.yandex.practicum.catsgram.exception.NotFoundException;
 import ru.yandex.practicum.catsgram.model.Post;
 
-import java.time.Instant;
-import java.util.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 
 // Указываем, что класс PostService - является бином и его
 // нужно добавить в контекст приложения
@@ -37,7 +39,7 @@ public class PostService {
                 .toList();
     }
 
-    public Post create(Post post) {
+    /*public Post create(Post post) {
         boolean isUserExist = userService.isExist(post.getAuthorId());
         if (!isUserExist) {
             throw new ConditionsNotMetException("Автор с id = " + post.getAuthorId() + " не найден");
@@ -51,7 +53,7 @@ public class PostService {
         post.setPostDate(Instant.now());
         posts.put(post.getId(), post);
         return post;
-    }
+    }*/
 
     public Post update(Post newPost) {
         if (newPost.getId() == null) {

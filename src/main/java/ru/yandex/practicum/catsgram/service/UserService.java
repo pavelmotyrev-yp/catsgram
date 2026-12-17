@@ -1,92 +1,63 @@
 package ru.yandex.practicum.catsgram.service;
 
 import org.springframework.stereotype.Service;
+import ru.yandex.practicum.catsgram.dto.NewUserRequest;
+import ru.yandex.practicum.catsgram.dto.UpdateUserRequest;
+import ru.yandex.practicum.catsgram.dto.UserDto;
 import ru.yandex.practicum.catsgram.exception.ConditionsNotMetException;
 import ru.yandex.practicum.catsgram.exception.DuplicatedDataException;
-import ru.yandex.practicum.catsgram.exception.InternalServerErrorException;
+import ru.yandex.practicum.catsgram.exception.NotFoundException;
+import ru.yandex.practicum.catsgram.mapper.UserMapper;
 import ru.yandex.practicum.catsgram.model.User;
+import ru.yandex.practicum.catsgram.repository.UserRepository;
 
-import java.time.Instant;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class UserService {
-    Map<Long, User> users = new HashMap<>();
+    private final UserRepository userRepository;
 
-    public Collection<User> getUsers() {
-        return users.values();
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
     }
 
-    public User post(User user) {
-        if (user.getEmail() == null || user.getEmail().isEmpty()) {
+    public UserDto createUser(NewUserRequest request) {
+        if (request.getEmail() == null || request.getEmail().isEmpty()) {
             throw new ConditionsNotMetException("Имейл должен быть указан");
         }
-        checkEmail(user.getEmail());
 
-        Long id = generateId();
-        user.setId(id);
-        user.setRegistrationDate(Instant.now());
-        users.put(id, user);
-        return user;
-    }
-
-    public User put(User newUser) {
-        if (newUser.getId() == null) {
-            throw new ConditionsNotMetException("Id должен быть указан");
+        Optional<User> alreadyExistUser = userRepository.findByEmail(request.getEmail());
+        if (alreadyExistUser.isPresent()) {
+            throw new DuplicatedDataException("Данный имейл уже используется");
         }
 
-        User user = users.getOrDefault(newUser.getId(), null);
+        User user = UserMapper.mapToUser(request);
 
-        if (user == null) {
-            throw new ConditionsNotMetException("Пользователь не найден");
-        }
+        user = userRepository.save(user);
 
-        checkEmail(newUser.getEmail());
-
-        if (newUser.getPassword() != null) {
-            user.setPassword(newUser.getPassword());
-        }
-        if (newUser.getEmail() != null) {
-            user.setEmail(newUser.getEmail());
-        }
-        if (newUser.getUsername() != null) {
-            user.setUsername(newUser.getUsername());
-        }
-        return user;
+        return UserMapper.mapToUserDto(user);
     }
 
-    public boolean isExist(Long id) {
-        User user = users.getOrDefault(id, null);
-        return user != null;
+    public UserDto getUserById(long userId) {
+        return userRepository.findById(userId)
+                .map(UserMapper::mapToUserDto)
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден с ID: " + userId));
     }
 
-    public User getUser(Long userId) {
-        throw new InternalServerErrorException("Not allowed yet");
+    public List<UserDto> getUsers() {
+        return userRepository.findAll()
+                .stream()
+                .map(UserMapper::mapToUserDto)
+                .collect(Collectors.toList());
     }
 
-    private void checkEmail(String newEmail) {
-        boolean isEmailExist = isEmailExist(newEmail);
-        if (!isEmailExist) {
-            throw new DuplicatedDataException("Этот имейл уже используется");
-        }
-    }
-
-    private boolean isEmailExist(String newEmail) {
-        Optional<String> optionalEmail = users.values().stream()
-                .map(User::getEmail)
-                .filter(email -> email.equals(newEmail))
-                .findAny();
-        return optionalEmail.isEmpty();
-    }
-
-    private Long generateId() {
-        long id = users.keySet().stream()
-                .mapToLong(currentId -> currentId)
-                .max()
-                .orElse(0);
-        return ++id;
+    public UserDto updateUser(long userId, UpdateUserRequest request) {
+        User updatedUser = userRepository.findById(userId)
+                .map(user -> UserMapper.updateUserFields(user, request))
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
+        updatedUser = userRepository.update(updatedUser);
+        return UserMapper.mapToUserDto(updatedUser);
     }
 }
